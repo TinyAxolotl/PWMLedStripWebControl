@@ -17,6 +17,10 @@ const int freq        = 10000;
 const int ledChannel  = 0;
 const int resolution  = 12;
 
+const int ADCPin      = 34;
+const int ADCRes      = 12;
+
+
 struct backlight_conf {
   String ssid         = "wifi_ssid";
   String password     = "wifi_passworf";
