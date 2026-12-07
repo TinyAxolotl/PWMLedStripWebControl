@@ -11,37 +11,49 @@
   <main class="card" aria-label="Brightness control panel">
     <h1>ESP Control</h1>
 
-    <section class="section" aria-labelledby="pwmTitle">
+    <section class="section" aria-labelledby="brightnessTitle">
       <div class="row">
         <div class="label">
-          <div class="label-title" id="pwmTitle">PWM</div>
-          <div class="label-sub">0…4095</div>
+          <div class="label-title" id="brightnessTitle">Brightness</div>
+          <div class="label-sub">0…100&#37;</div>
         </div>
 
-        <output id="pwmValue" class="readout" aria-label="Current PWM val">%SLIDERVALUE%</output>
+        <output
+          id="brightnessValue"
+          class="readout"
+          aria-label="Current brightness"
+        >%SLIDERVALUE%</output>
       </div>
 
-      <label class="sr-only" for="pwmSlider">PWM slider</label>
+      <label class="sr-only" for="brightnessSlider">
+        Brightness slider
+      </label>
+
       <input
         class="slider"
         type="range"
-        id="pwmSlider"
+        id="brightnessSlider"
         min="0"
-        max="4095"
+        max="100"
         step="1"
         value="%SLIDERVALUE%"
       />
 
       <div class="actions" aria-label="Actions">
         <button class="btn" id="resetBtn" type="button">Reset</button>
-        <div class="status" id="status" role="status" aria-live="polite">Ready</div>
+        <div
+          class="status"
+          id="status"
+          role="status"
+          aria-live="polite"
+        >Ready</div>
       </div>
     </section>
   </main>
 
   <script>
-    const slider   = document.getElementById("pwmSlider");
-    const valueEl  = document.getElementById("pwmValue");
+    const slider   = document.getElementById("brightnessSlider");
+    const valueEl  = document.getElementById("brightnessValue");
     const statusEl = document.getElementById("status");
     const resetBtn = document.getElementById("resetBtn");
 
@@ -61,26 +73,35 @@
 
     function setSliderFill(v) {
       const p = ((v - MIN) / (MAX - MIN)) * 100;
-      // IMPORTANT: avoid raw percent sign in this HTML because ESPAsyncWebServer template
-      // processor treats percent sign as a placeholder delimiter.
+
       slider.style.setProperty("--p", `${p}\u0025`);
     }
 
     function setUI(v) {
       slider.value = String(v);
-      valueEl.textContent = String(v);
+      valueEl.textContent = `${v}\u0025`;
       setSliderFill(v);
     }
 
     // Debounce to avoid spamming ESP while dragging
     let sendTimer = null;
+
     function sendSliderValue(v) {
       clearTimeout(sendTimer);
+
       sendTimer = setTimeout(async () => {
         try {
           setStatus("Sending…", "warn");
-          const r = await fetch(`/slider?value=${encodeURIComponent(v)}`, { cache: "no-store" });
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+
+          const r = await fetch(
+            `/slider?value=${encodeURIComponent(v)}`,
+            { cache: "no-store" }
+          );
+
+          if (!r.ok) {
+            throw new Error(`HTTP ${r.status}`);
+          }
+
           setStatus("Applied", "ok");
         } catch {
           setStatus("Sending error", "err");
@@ -96,11 +117,22 @@
     });
 
     async function readDeviceValue() {
-      const r = await fetch("/initial-slider-value", { cache: "no-store" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const r = await fetch(
+        "/initial-slider-value",
+        { cache: "no-store" }
+      );
+
+      if (!r.ok) {
+        throw new Error(`HTTP ${r.status}`);
+      }
+
       const t = (await r.text()).trim();
       const v = clamp(t);
-      if (v === null) throw new Error("not a number");
+
+      if (v === null) {
+        throw new Error("Not a number");
+      }
+
       return v;
     }
 
@@ -109,8 +141,9 @@
     (async () => {
       try {
         const v = await readDeviceValue();
+
         setUI(v);
-        setStatus("Value had been loaded", "ok");
+        setStatus("Value has been loaded", "ok");
       } catch {
         setStatus("Working without autoload", "warn");
       }
@@ -121,17 +154,26 @@
 
       try {
         setStatus("Reload…", "warn");
-        const r = await fetch("/reset", { method: "POST", cache: "no-store" });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        // helps complete the request before ESP resets the connection
-        try { await r.text(); } catch {}
+
+        const r = await fetch(
+          "/reset",
+          { method: "POST", cache: "no-store" }
+        );
+
+        if (!r.ok) {
+          throw new Error(`HTTP ${r.status}`);
+        }
+
+        try {
+          await r.text();
+        } catch {}
+
       } catch {
-        setStatus("Reset не удался", "err");
+        setStatus("Reset failed", "err");
         resetBtn.disabled = false;
         return;
       }
 
-      // Poll for the device to come back (up to 15 seconds)
       const started = Date.now();
       const maxMs = 15000;
       const intervalMs = 900;
@@ -142,11 +184,14 @@
           resetBtn.disabled = false;
           return;
         }
+
         try {
           const v = await readDeviceValue();
+
           setUI(v);
           setStatus("Online", "ok");
           resetBtn.disabled = false;
+
         } catch {
           setStatus("Waiting for the device…", "warn");
           setTimeout(tick, intervalMs);

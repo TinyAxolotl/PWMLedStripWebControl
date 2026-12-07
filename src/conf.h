@@ -8,7 +8,7 @@
 #define SAVE_PWM_VALUE_TIMEOUT_S  300
 
 #define SERVER_SLIDER_MIN         0
-#define SERVER_SLIDER_MAX         4095
+#define SERVER_SLIDER_MAX         100
 
 #define CONTROL_TASK_DELAY_MS     200
 

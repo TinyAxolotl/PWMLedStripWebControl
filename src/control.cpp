@@ -8,7 +8,7 @@
 
 namespace Control {
 namespace {
-  std::atomic<uint32_t> requestedBrightness{0};
+  std::atomic<float> requestedBrightness{0};
 
   constexpr float non_linear_coeff = 2.2f;
 
@@ -51,7 +51,7 @@ namespace {
   constexpr size_t currentLutSize = sizeof(currentLut) / sizeof(currentLut[0]);
 
   uint32_t calculate_duty(uint32_t in) {
-    return map(in, SERVER_SLIDER_MIN, SERVER_SLIDER_MAX, 0, (1UL << resolution) - 1);
+    return map(in, SERVER_SLIDER_MIN, max_pwm_val, 0, (1UL << resolution) - 1);
   }
 
   void applyPwmDuty(uint32_t duty) {
@@ -120,22 +120,20 @@ namespace {
     return max(0.0f, accumulator / averaging_counts);
   }
 
-  uint32_t pi_step(uint32_t expectedBrightness) {
+  uint32_t pi_step(float expectedBrightness) {
     static float oldIntegratorS = 0;
 
-    float expectedBrightnessPct = expectedBrightness * 100.0f / SERVER_SLIDER_MAX;
-
-    if (expectedBrightnessPct < threshold_close_transistor_pct) {
+    if (expectedBrightness < threshold_close_transistor_pct) {
       oldIntegratorS = 0;
       return 0;
     }
 
-    if (expectedBrightnessPct > threshold_open_transistor_pct) {
+    if (expectedBrightness > threshold_open_transistor_pct) {
       oldIntegratorS = 0;
       return max_pwm_val;
     }
 
-    float correctedBrighness = perceptive_correction(expectedBrightnessPct);
+    float correctedBrighness = perceptive_correction(expectedBrightness);
     float targetCurrent = target_current(correctedBrighness);
     uint32_t interpolatedPWM = lut_interpolation(targetCurrent);
 
@@ -201,11 +199,11 @@ namespace {
     xTaskCreate(storageThread, "storageThread", 2048, NULL, 1, NULL);
   }
 
-  void setBrightness(uint32_t brightness) {
-    requestedBrightness.store(brightness);
+  void setBrightness(float brightness) {
+    requestedBrightness.store(min(brightness, 100.0f));
   }
 
-  uint32_t getBrightness() {
+  float getBrightness() {
     return requestedBrightness.load();
   }
 }
